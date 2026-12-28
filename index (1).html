@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Edith</title>
+<style>
+  body { margin:0; height:100dvh; display:flex; flex-direction:column;
+         background:#0b1020; color:#e8ecff; font-family:sans-serif; }
+  header { padding:16px; text-align:center; letter-spacing:6px; color:#5ad1ff; }
+  #chat { flex:1; overflow-y:auto; padding:12px; display:flex; flex-direction:column; gap:8px; }
+  .pesan { max-width:80%; padding:10px 14px; border-radius:16px; background:#1b2547; white-space:pre-line; }
+  .saya { align-self:flex-end; background:#1565c0; }
+  form { display:flex; gap:8px; padding:12px; }
+  input { flex:1; min-width:0; padding:12px; border-radius:24px; border:0; font-size:16px; }
+  button { padding:0 20px; border-radius:24px; border:0; background:#5ad1ff; font-weight:bold; }
+</style>
+</head>
+<body>
+<header>E.D.I.T.H <button type="button" id="suara">🔇</button></header>
+<div id="chat"></div>
+<form id="form">
+  <input id="teks" placeholder="Ketik perintah..." autocomplete="off">
+  <button type="button" id="mik">🎤</button>
+  <button>Kirim</button>
+</form>
+
+<script>
+const chat = document.getElementById("chat");
+const teks = document.getElementById("teks");
+
+function tampil(isi, siapa = "") {
+  const el = document.createElement("div");
+  el.className = "pesan " + siapa;
+  el.textContent = isi;
+  chat.appendChild(el);
+  chat.scrollTop = chat.scrollHeight;
+}
+
+// Ingatan disimpan di HP
+let data = { nama: "", ingatan: [] };
+try { data = JSON.parse(localStorage.getItem("edith")) || data; } catch (e) {}
+function simpan() {
+  try { localStorage.setItem("edith", JSON.stringify(data)); } catch (e) {}
+}
+
+// Tombol yang tinggal ditekan
+function tautan(label, url) {
+  const a = document.createElement("a");
+  a.href = url;
+  a.target = "_blank";
+  a.textContent = "👉 " + label;
+  a.className = "pesan";
+  a.style.color = "#5ad1ff";
+  setTimeout(() => { chat.appendChild(a); chat.scrollTop = chat.scrollHeight; }, 0);
+  return "Tekan tombol di bawah ini:";
+}
+
+// Tambah perintah baru di sini
+let tunggu = ""; // kalimat yang menunggu "ya"
+
+function jawab(asli) {
+  const p = asli.toLowerCase().replace(/[?!.]+$/, "");
+  let m;
+  const lama = tunggu;
+  tunggu = "";
+  if (lama && p === "ya") {
+    data.ingatan.push(lama); simpan();
+    return "Oke, sudah kuingat.";
+  }
+  if (lama && p === "tidak") return "Oke, tidak kusimpan.";
+  if ((m = asli.match(/^(?:namaku|nama ?ku|nama saya)\s+(.+)/i))) {
+    data.nama = m[1].replace(/[.!]+$/, ""); simpan();
+    return "Salam kenal, " + data.nama + "! Aku akan ingat namamu.";
+  }
+  if ((m = asli.match(/^ingat\s+(.+)/i))) {
+    data.ingatan.push(m[1]); simpan();
+    return "Oke, sudah kuingat.";
+  }
+  if (/^(halo|hai|hi|hallo)( edith)?$/.test(p))
+    return data.nama ? "Halo, " + data.nama + "! Ada yang bisa dibantu?" : "Halo! Aku Edith. Siapa namamu?";
+  if (p === "siapa kamu" || p === "kamu siapa") return "Aku Edith, asisten pribadimu.";
+  if (p === "siapa aku" || p === "aku siapa") return data.nama ? "Kamu " + data.nama + "." : "Aku belum tahu. Siapa namamu?";
+  if (p === "apa yang kamu ingat") return data.ingatan.join("\n") || "Belum ada.";
+  if (p === "lupakan semua") {
+    data = { nama: "", ingatan: [] }; simpan();
+    return "Semua ingatan sudah dihapus.";
+  }
+  if ((m = p.match(/^(?:tolong )?(?:buka|bukain|bukakan) +(?:aplikasi |web |situs )?(.+)$/)) || (m = p.match(/^(youtube|google|whatsapp|wikipedia)$/))) {
+    const web = {
+      youtube: "https://m.youtube.com", yt: "https://m.youtube.com",
+      google: "https://www.google.com",
+      whatsapp: "https://web.whatsapp.com", wa: "https://web.whatsapp.com",
+      wikipedia: "https://id.wikipedia.org",
+      facebook: "https://m.facebook.com",
+      instagram: "https://www.instagram.com",
+      tiktok: "https://www.tiktok.com",
+      github: "https://github.com",
+      tokopedia: "https://www.tokopedia.com",
+      shopee: "https://shopee.co.id"
+    };
+    const nama = m[1].trim();
+    const url = web[nama]
+      || (/^[\w-]+(\.[\w-]+)+(\/\S*)?$/.test(nama) ? "https://" + nama
+      : "https://www.google.com/search?q=" + encodeURIComponent(nama));
+    tautan("Buka " + nama, url);
+    setTimeout(() => location.href = url, 1500);
+    return "Membuka " + nama + "... Kalau tidak terbuka, tekan tombolnya.";
+  }
+  if ((m = asli.match(/^cari\s+(.+)/i))) {
+    const url = "https://www.google.com/search?q=" + encodeURIComponent(m[1]);
+    return tautan("Cari " + m[1], url);
+  }
+  if (p === "bantuan")
+    return "halo\nsiapa kamu / siapa aku\ningat ...\napa yang kamu ingat\nlupakan semua\njam / tanggal\nbuka youtube\ncari ...\npasang kunci / hapus kunci";
+  if (p === "jam") return "Sekarang jam " + new Date().toLocaleTimeString("id-ID");
+  if (p === "tanggal") return new Date().toLocaleDateString("id-ID", { dateStyle: "full" });
+  // Belum punya nama: jawaban pendek dianggap nama
+  if (!data.nama && p && p.split(" ").length <= 2 && !["ya","tidak"].includes(p)) {
+    data.nama = asli.replace(/[.!]+$/, ""); simpan();
+    return "Salam kenal, " + data.nama + "! Aku akan ingat namamu.";
+  }
+  if (kunci()) return null; // serahkan ke AI
+  tunggu = asli;
+  return "Aku belum paham. Mau aku ingat? (ya/tidak). Ketik bantuan untuk daftar perintah.";
+}
+
+// Edith bicara (mati dulu, tekan 🔇 untuk menyalakan)
+let bersuara = false;
+const tombolSuara = document.getElementById("suara");
+tombolSuara.onclick = () => {
+  bersuara = !bersuara;
+  tombolSuara.textContent = bersuara ? "🔊" : "🔇";
+  if (!bersuara && window.speechSynthesis) speechSynthesis.cancel();
+};
+function bicara(isi) {
+  if (!bersuara || !window.speechSynthesis) return;
+  const u = new SpeechSynthesisUtterance(isi);
+  u.lang = "id-ID";
+  speechSynthesis.cancel();
+  speechSynthesis.speak(u);
+}
+
+// Kunci AI hanya disimpan di HP, jangan ditulis di kode
+function kunci() {
+  try { return localStorage.getItem("edith-kunci") || ""; } catch (e) { return ""; }
+}
+
+async function tanyaAI(pertanyaan) {
+  try {
+    const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-goog-api-key": kunci() },
+      body: JSON.stringify({ contents: [{ parts: [{ text:
+        "Kamu Edith, asisten pribadi. Jawab singkat dalam bahasa Indonesia santai, tanpa markdown.\n\n" + pertanyaan }] }] })
+    });
+    const d = await r.json();
+    if (!r.ok) return "AI gagal: " + (d.error?.message || r.status);
+    return d.candidates?.[0]?.content?.parts?.map(x => x.text || "").join("") || "AI tidak memberi jawaban.";
+  } catch (e) {
+    return "AI tidak bisa dihubungi. Cek internetmu.";
+  }
+}
+
+async function proses(isi) {
+  isi = isi.trim();
+  if (!isi) return;
+  if (/^pasang kunci$/i.test(isi)) {
+    const k = prompt("Tempel API key Gemini di sini:");
+    if (k) { try { localStorage.setItem("edith-kunci", k.trim()); } catch (e) {} tampil("Kunci tersimpan di HP ini."); }
+    return;
+  }
+  if (/^hapus kunci$/i.test(isi)) {
+    try { localStorage.removeItem("edith-kunci"); } catch (e) {}
+    return tampil("Kunci sudah dihapus.");
+  }
+  tampil(isi, "saya");
+  let balasan = jawab(isi);
+  if (balasan === null) balasan = await tanyaAI(isi);
+  tampil(balasan);
+  bicara(balasan);
+}
+
+document.getElementById("form").addEventListener("submit", (e) => {
+  e.preventDefault();
+  proses(teks.value);
+  teks.value = "";
+});
+
+// Edith mendengar
+document.getElementById("mik").onclick = () => {
+  const Dengar = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!Dengar) return tampil("Mikrofon tidak didukung di sini. Coba di Chrome.");
+  const r = new Dengar();
+  r.lang = "id-ID";
+  r.onresult = (e) => proses(e.results[0][0].transcript);
+  r.onerror = (e) => tampil("Mikrofon gagal: " + e.error);
+  try { r.start(); } catch (err) { tampil("Mikrofon gagal dibuka."); }
+};
+
+tampil(jawab("halo"));
+</script>
+</body>
+</html>
